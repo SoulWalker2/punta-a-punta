@@ -52,10 +52,10 @@ El código de las seis fases está escrito. Lo que falta casi siempre es lo mism
 | Qué | Estado | Cómo se sabe o qué falta |
 |---|---|---|
 | Sigue el cable tocado sin unirlo con otro | ◐ | En dibujos inventados, 97 % de 9.188 toques y ninguna unión falsa. Con puntos de unión enormes se detiene antes más seguido: `herramientas/lineas/LEEME.md`. En hojas de un manual de verdad se miró a ojo lo que cambiaba con cada arreglo: **quedan unos pocos cables unidos de más, así que manda la imagen**. Falta que lo use alguien del oficio |
-| Una pieza de la hoja dice sus cables, y cada cable a dónde va | ◐ | `pruebas/manual.test.ts`, `pruebas/pines.test.ts` y `e2e/laminas.spec.ts`, con un manual inventado. Si un número no se leyó, lo dice |
+| Una pieza de la hoja dice sus cables, y cada cable a dónde va | ◐ | `pruebas/manual.test.ts`, `pruebas/pines.test.ts` y `e2e/laminas.spec.ts`, con un manual inventado. En Android 14, 16 y Windows, `e2e/aparatos/`: de la pieza a sus cables, y de un pin a su cable. Si un número no se leyó, lo dice |
 | Encontrar una lámina entre muchas | ✔ | `e2e/laminas.spec.ts`: por sistema, con sus palabras, y de una a la siguiente |
 | Un carro con pocas láminas, sin el esquema de la inyección o solo con los pines | ✔ | `e2e/manual-corto.spec.ts`: los nombres largos se leen enteros, y el pin dice por qué no se ve su cable |
-| Una lámina abre lista para leer, sin trabar la pantalla | ◐ | `pruebas/encuadre.test.ts` y `e2e/laminas.spec.ts`. Falta el teléfono |
+| Una lámina abre lista para leer, sin trabar la pantalla | ◐ | `pruebas/encuadre.test.ts` y `e2e/laminas.spec.ts`. En Android 14, 16 y Windows, `e2e/aparatos/` anota si la hoja se leyó en otro hilo y cuánto se trabó la pantalla. Falta el teléfono |
 | Abre un PDF, elige hojas y pasa de una a otra | ◐ | `e2e/diagramas.spec.ts`, y en Android 14, 16 y Windows con `e2e/aparatos/`. El PDF es inventado |
 | Sus diagramas pasan a otro aparato con el archivo de las notas | ✔ | `e2e/diagramas.spec.ts` |
 | Endereza la foto de un papel | ◐ | `e2e/diagramas.spec.ts`, con una foto simulada. Falta una de verdad, con sombra y arrugas |
@@ -95,7 +95,7 @@ La pantalla de revisión (se abre desde cada carro, con «Comparar con el diagra
 
 ## En qué teléfonos anda
 
-- **Android 8 o más**, con el navegador interno (Android System WebView) en la versión 111 o más, de marzo de 2023. Todas las pruebas de uso se corrieron también con un Chrome 111 de verdad: `CHROME_PATH=<ruta> npx playwright test`. Si es más viejo, la app explica cómo actualizarlo.
+- **Android 8 o más**, con el navegador interno (Android System WebView) en la versión 111 o más, de marzo de 2023. Todas las pruebas de uso se corren también con un Chrome 111 de verdad: `scripts/navegador-viejo.sh`, en GitHub, dentro de *Aparatos*. Si es más viejo, la app explica cómo actualizarlo.
 - **La letra grande del sistema** agranda la de la app hasta 130 %. Más que eso no entra en las pantallas y se frena ahí (`MainActivity.java`).
 - **Se usó entera en teléfonos simulados con Android 14 y 16**, en modo avión: `e2e/aparatos/telefono.mjs`, en GitHub, porque la nube no puede acelerar el simulador. Toca con el dedo, guarda, cierra, actualiza encima, lee una etiqueta y un código de barras, y recupera la copia. En uno con Android 11 y un navegador interno viejo, explica qué actualizar.
 - **Todavía no se abrió en un teléfono de verdad.**

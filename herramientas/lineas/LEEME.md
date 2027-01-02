@@ -57,7 +57,7 @@ Y el 2/1/2027, después de enseñarle a leer hojas apretadas. Casi todo estaba e
 
 Sin marcar las piezas da lo mismo, medio punto más o menos. De los 60 dibujos con puntos grandes, 20 se hicieron al final, para no medir con los mismos que se usaron para hacer el cambio: en esos 20, de 75,3 a 95,0 %, y de 23 uniones falsas a ninguna. Los tres «mal» que quedan son otra vez el dedo simulado, que cayó más cerca de otro cable.
 
-Son dibujos hechos aquí, y los diagramas de verdad mandan. Con hojas de un manual, que no se publican, hoy pone nombre a todas las puntas de más o menos nueve de cada diez cables. Ahí no hay una respuesta correcta guardada: se miraron a ojo muchos de los lugares que cambiaban con cada arreglo, y lo que apareció mal se corrigió.
+Son dibujos hechos aquí, y los diagramas de verdad mandan. Con hojas de un manual, que no se publican, hoy llega a todas las puntas de nueve de cada diez cables, sean una pieza, una masa o algo escrito. Ahí no hay una respuesta correcta guardada: se miraron a ojo muchos de los lugares que cambiaban con cada arreglo, y lo que apareció mal se corrigió.
 
 ## Lo que costó y conviene no perder
 
@@ -90,4 +90,4 @@ En los dibujos ya no une dos cables distintos. En hojas de verdad todavía pasa 
 
 ## Cómo no equivocarse al cambiarlo
 
-Hay que mirar las dos cosas. Varios de estos casos aparecieron en hojas de verdad y ningún dibujo los mostraba. Y al revés: un arreglo que iba bien en las hojas unía de más en los dibujos en foto. Después de arreglar algo, suma un dibujo chico a `pruebas/lineas.test.ts` y comprueba que falle con la versión anterior.
+Hay que mirar las dos cosas: los dibujos, con lo de esta carpeta, y las hojas de verdad, con `comparar-lineas.mjs`, que está en el repositorio privado junto a ellas. Varios de estos casos aparecieron en hojas de verdad y ningún dibujo los mostraba. Y al revés: un arreglo que iba bien en las hojas unía de más en los dibujos en foto. Después de arreglar algo, suma un dibujo chico a `pruebas/lineas.test.ts` y comprueba que falle con la versión anterior.
