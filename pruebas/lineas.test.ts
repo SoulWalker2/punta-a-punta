@@ -67,6 +67,37 @@ describe('seguir una línea', () => {
     expect(llega(seguirLinea(await h.leer(), [A, B], 300, 330, 20))).toEqual(['B', 'simbolo']);
   });
 
+  describe('un hueco en blanco, sin ningún texto que lo explique', () => {
+    const baja = (v: Seguida | null, y: number) => v!.tramos.some((q) => Math.max(q.de[1], q.a[1]) > y);
+    it('no une dos llaves que quedaron una debajo de la otra', async () => {
+      // La de arriba termina en una colita, pegada a un texto que no se pudo leer: sin eso, la esquina alcanza para saber que dobla.
+      for (const hueco of [16, 20, 24]) {
+        const t = await hoja().bloque(60, 160, 90, 260).linea(150, 180, 300, 180).linea(300, 180, 300, 230).linea(300, 230, 306, 230).palabra(310, 225, 7, { sabida: false })
+          .linea(150, 230 + hueco, 300, 230 + hueco).linea(300, 230 + hueco, 300, 290 + hueco).linea(300, 290 + hueco, 500, 290 + hueco).leer();
+        expect(baja(seguirLinea(t, [], 220, 180, 12), 234), `hueco de ${hueco}`).toBe(false);
+      }
+    });
+    it('no une las casillas de los números de una ficha', async () => {
+      // Arriba y abajo son tan finas que no llegan a contar como líneas; a los costados, sí.
+      const h = hoja({ w: 2100 }).bloque(60, 140, 90, 260);
+      for (const y of [180, 225]) h.linea(150, y, 240, y).linea(240, y - 12, 240, y + 12).linea(264, y - 12, 264, y + 12).bloque(240, y - 12, 24, 1, [30, 30, 30]).bloque(240, y + 12, 24, 1, [30, 30, 30]).palabra(244, y - 5, 2, { sabida: false }).linea(264, y, 520, y);
+      const t = await h.leer();
+      expect(baja(seguirLinea(t, [], 400, 180, 12), 200)).toBe(false);
+      expect(seguirLinea(t, [], 400, 225, 12)!.tramos.some((q) => Math.min(q.de[1], q.a[1]) < 205)).toBe(false);
+    });
+    it('no cruza un interruptor dibujado en claro; sí, el borde de un relé, que es corto', async () => {
+      const hasta = async (hueco: number) => Math.max(...seguirLinea(await hoja().bloque(60, 160, 90, 60).linea(150, 190, 300, 190).linea(300 + hueco, 190, 420 + hueco, 190).leer(), [], 220, 190, 12)!.tramos.flatMap((q) => [q.de[0], q.a[0]]));
+      for (const hueco of [30, 45, 70]) expect(await hasta(hueco), `hueco de ${hueco}`).toBeLessThan(304);
+      for (const hueco of [12, 19, 23]) expect(await hasta(hueco), `hueco de ${hueco}`).toBeGreaterThan(415 + hueco);
+    });
+    it('un corte chiquito del escaneo se salta aunque justo ahí salga una colita', async () => {
+      for (const corte of [3, 5, 7]) {
+        const t = await hoja().bloque(280, 60, 40, 40).bloque(280, 480, 40, 40).linea(300, 100, 300, 250).linea(300, 250, 306, 250).palabra(310, 245, 7, { sabida: false }).linea(300, 251 + corte, 300, 480).leer();
+        expect(baja(seguirLinea(t, [], 300, 160, 12), 470), `corte de ${corte}`).toBe(true);
+      }
+    });
+  });
+
   it('un cable que pasa por debajo de otro de dos colores es uno solo, y no se une a él', async () => {
     const t = await dosPiezas().caja(600, 50, 80, 60).linea(140, 110, 140, 250).linea(140, 250, 540, 250).linea(540, 250, 540, 400).doble(300, 150, 300, 334).doble(300, 330, 640, 330).doble(640, 110, 640, 334).doble(60, 230, 720, 230).leer();
     for (const x of [200, 380, 500]) expect(llega(seguirLinea(t, [A, B, C], x, 250, 6)), `tocando en ${x}`).toEqual(['A', 'B']);
@@ -200,6 +231,13 @@ describe('seguir una línea en una hoja con piezas pintadas', () => {
     h.linea(380, 180, 380, 220).linea(400, 180, 400, 220);
     const t = await h.leer();
     for (const y of [180, 220]) { const s = seguirLinea(t, [], 260, y, 12)!; expect(s.finales.filter((f) => f.que === 'caja')).toHaveLength(2); expect(s.tramos.every((q) => Math.abs(q.de[1] - y) < 3 && Math.abs(q.a[1] - y) < 3)).toBe(true); }
+  });
+
+  it('el anillo que pasa al lado de una pieza tampoco los une: el cable que termina ahí cerca no dobla hacia el otro', async () => {
+    for (const largo of [450, 470, 520]) {
+      const t = await hoja().bloque(60, 160, 90, 220).bloque(440, 208, 24, 24).bloque(largo, 308, 24, 24).linea(150, 220, 440, 220).linea(150, 320, largo, 320).linea(432, 220, 432, 320).leer();
+      for (const [y, otro] of [[220, 320], [320, 220]] as const) expect(seguirLinea(t, [], 300, y, 12)!.tramos.some((q) => Math.abs(q.de[1] - otro) < 3 && Math.abs(q.a[1] - otro) < 3), `hasta ${largo}, tocando en ${y}`).toBe(false);
+    }
   });
 
   it('la malla de un cable blindado cruza el cable y termina un poco después: no los une. Un punto chico, sí', async () => {

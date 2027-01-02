@@ -753,7 +753,7 @@ export function seguirLinea(t: Trazos, marcadas: ZonaPx[], x: number, y: number,
       if (d <= 0 || d > corte || (mejor && d >= mejor.d) || Math.abs(centro(o, q) - centro(r, q)) > Math.max(2, grueso) || deLetras(o)) continue;
       mejor = { o, q, d };
     }
-    if (mejor && soloLetras(r, r[cual], mejor.q)) { salida.tramos.push({ de: p, a: en(mejor.o, mejor.q), salto: true }); pasar(mejor.o, mejor.q); cola.push({ r: mejor.o, u: mejor.q }); return; }
+    if (mejor && soloLetras(r, r[cual], mejor.q) && (conTexto(r, r[cual], mejor.q) || enBlanco(r, cual, mejor.o))) { salida.tramos.push({ de: p, a: en(mejor.o, mejor.q), salto: true }); pasar(mejor.o, mejor.q); cola.push({ r: mejor.o, u: mejor.q }); return; }
     llega(p, 'fin');
   }
 
@@ -828,6 +828,38 @@ export function seguirLinea(t: Trazos, marcadas: ZonaPx[], x: number, y: number,
       if (hay(...c) && !esLetra(mancha(c, Math.ceil(letra * 1.5), (x, y) => { const z = r.h ? x : y; return z > m0 + 1 && z < m1 - 1; }), r.h)) return false;
     }
     return true;
+  }
+
+  /**
+   * ¿Hay un texto en el camino de la línea? El que está al lado no le llega. Cuentan los trazos de las letras, no los píxeles sueltos que deja una
+   * imagen comprimida. Medido en hojas de verdad: sin texto hubo trazos en el 10 % del hueco o menos, y con texto, en el 14 % o más.
+   */
+  function conTexto(r: Recta, q0: number, q1: number): boolean {
+    const desde = Math.min(q0, q1) + 2, hasta = Math.max(q0, q1) - 2, cerca = Math.round(letra * 0.35);
+    let con = 0;
+    for (let u = desde; u < hasta; u++) for (let w = -cerca, seguidos = 0, v = centro(r, u); w <= cerca; w++) {
+      seguidos = hay(...(r.h ? [u, v + w] : [v + w, u]) as Coord) ? seguidos + 1 : 0;
+      if (seguidos === 2) { con++; break; }
+    }
+    return con >= (hasta - desde) * 0.12;
+  }
+  /**
+   * El hueco está en blanco: no hay un texto que lo explique. Uno chiquito es un corte del escaneo. Si es más grande, solo es la misma línea cuando
+   * es corto, más que ella y que la otra, y ninguna de las dos dobla justo ahí: dos llaves una debajo de la otra, o las casillas de los números de
+   * una ficha, quedan alineadas y son de cables distintos.
+   */
+  function enBlanco(r: Recta, cual: 'a' | 'b', o: Recta): boolean {
+    const otra = cual === 'a' ? 'b' : 'a', hueco = Math.abs(o[otra] - r[cual]);
+    const dobla = (q: Recta, punta: 'a' | 'b') => {
+      // Si la línea termina contra un texto que tiene adelante, lo que hay a su costado son las letras.
+      const v = centro(q, q[punta]), suyos = rotulos.filter((k) => (q.h ? v > k.y + 2 && v < k.y + k.alto - 2 : v > k.x + 2 && v < k.x + k.ancho - 2));
+      for (let t = 0, s = punta === 'a' ? 1 : -1; t <= grueso * 2; t++) for (const w of [-1, 1]) {
+        const u = q[punta] + s * t, x = v + w * (q.g / 2 + 3), c: Coord = q.h ? [u, x] : [x, u];
+        if (hay(...c) && !suyos.some((k) => lejosDe(k, ...c) <= 1)) return true;
+      }
+      return false;
+    };
+    return hueco <= grueso * 2 + 2 || hueco <= Math.min(letra * 2, largo(r) * 1.1, largo(o) * 1.1) && !dobla(r, cual) && !dobla(o, otra);
   }
 
   interface Mancha { ancho: number; alto: number; tiene(q: Coord): boolean }
