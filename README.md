@@ -13,6 +13,16 @@ Cada dato dice de dónde sale y cuánto se puede confiar en él. Si falta, dice 
 
 Este repositorio trae el programa y dos ejemplos: un auto inventado para practicar y el piloto de un Fox 1.6 con datos públicos, sin confirmar. No trae diagramas.
 
+## Instalarla
+
+| Dónde | Qué bajar |
+|---|---|
+| Teléfono con Android 8 o más | El archivo `.apk` de la [última versión](https://github.com/SoulWalker2/codigo-motor/releases/latest) |
+| PC con Windows | El archivo `-instalador.exe` de la misma página |
+| Navegador | Nada: se abre en [soulwalker2.github.io/codigo-motor](https://soulwalker2.github.io/codigo-motor/) y se puede instalar desde ahí |
+
+No pide cuenta ni contraseña. Los avisos que muestran Android y Windows al instalar, y qué tocar en cada uno, están en [docs/5-construir-e-instalar.md](docs/5-construir-e-instalar.md#4-instalar-en-el-teléfono).
+
 ## Para trabajar en ella
 
 Hace falta Node 24.

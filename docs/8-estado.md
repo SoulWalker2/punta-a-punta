@@ -16,6 +16,7 @@ El código de las seis fases está escrito. Lo que falta casi siempre es lo mism
 |---|---|---|
 | La web abre en modo avión | ◐ | `e2e/sin-internet.spec.ts`, con el servidor apagado. Falta publicarla y abrirla en el teléfono |
 | Instalar la siguiente encima no pierde las notas | ◐ | En la web, `e2e/sin-internet.spec.ts`. En Android 14 y 16 y en Windows, `e2e/aparatos/`, en GitHub |
+| El APK definitivo se arma y sale firmado | ◐ | Ensayado en GitHub el 2/1/2027 con una clave inventada: el nombre, el identificador y la firma salen bien. Falta con la clave de la persona, que se usa recién al publicar |
 | El guion de la firma falla con otra clave | ✔ | `pruebas/publicar.test.ts`, con un APK firmado con dos claves |
 | El .exe abre en la PC del taller | ◐ | En una PC con Windows de GitHub se instala sin pedir administrador, abre, guarda y se actualiza. Falta la del taller. Anotar aquí si Windows lo bloquea y con cuál de los dos avisos |
 | Ninguna clave en el repositorio | ✔ | `herramientas/revisar-publico.mjs`, antes de cada subida |
