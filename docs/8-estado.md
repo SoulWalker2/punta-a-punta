@@ -104,7 +104,7 @@ La pantalla de revisión (se abre desde cada carro, con «Comparar con el diagra
 
 - **El nombre y el `appId`.** La persona eligió «Código Motor» el 30/12/2026, y el identificador es `app.codigomotor.taller`. Se pueden cambiar hasta que el mecánico instale la primera versión firmada. Después, no.
 - **El nombre del repositorio público.** Desde el 31/12/2026 es `codigo-motor`, y el privado, `codigo-motor-datos`. Los cambió la persona. Hasta ese día eran `punta-a-punta` y `punta-a-punta-datos`: GitHub reenvía los enlaces viejos mientras no se cree otro repositorio con esos nombres en la cuenta.
-- **La clave de firma.** La crea una persona, en una PC, con `node herramientas/crear-clave.mjs`. Sin ella se publica la web y el .exe, pero no el APK.
+- **La clave de firma.** La persona la creó el 2/1/2027 con `node herramientas/crear-clave.mjs` y quedó cargada en los secretos de GitHub. Su huella está en `huella-firma.txt`: desde ahora, sin un APK firmado con esa clave no se publica nada. Todavía no firmó ningún APK.
 
 ## Lo que escribió Claude y tiene que revisar alguien del oficio
 
