@@ -36,7 +36,7 @@ Después hay que hacer **dos copias**: la carpeta en un pendrive y la contraseñ
 | Archivo | Cuándo corre | Qué hace |
 |---|---|---|
 | `.github/workflows/pruebas.yml` | En cada cambio propuesto | `scripts/pruebas.sh`: lo mismo que `npm run comprobar` |
-| `.github/workflows/aparatos.yml` | Cuando cambia algo de Android o de Windows, o a mano | Instala el APK en tres teléfonos simulados y el .exe en una PC con Windows, y los usa: toca, guarda, cierra, actualiza encima y recupera la copia. Deja las fotos de cada paso |
+| `.github/workflows/aparatos.yml` | Cuando cambia algo de Android o de Windows, o a mano | Instala el APK en tres teléfonos simulados y el .exe en una PC con Windows, y los usa: toca, guarda, cierra, actualiza encima y recupera la copia. Deja las fotos de cada paso. También corre las pruebas de uso con el navegador más viejo que la app acepta (`scripts/navegador-viejo.sh`) |
 | `.github/workflows/publicar.yml` | Cuando algo llega a `main` | Si el número de `package.json` es nuevo: pruebas, APK, .exe, etiqueta, descarga y web |
 
 Para publicar: sube el número en `package.json`, cuenta en `novedades.json` qué trae (en español simple, es lo que lee el mecánico) y pasa el cambio a `main`.

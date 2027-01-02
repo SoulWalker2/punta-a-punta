@@ -13,7 +13,10 @@ export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
 
 { yes || true; } | "$sdk/sdkmanager" "platform-tools" "emulator" "$imagen" > /dev/null
 echo no | "$sdk/avdmanager" create avd --force --name taller --package "$imagen" --device pixel_5 > /dev/null
-nohup "$ANDROID_HOME/emulator/emulator" -avd taller -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -no-snapshot -no-metrics \
+# No hay placa de video: dibuja el procesador, y hay dos programas para eso. Con Android 14, el de siempre se cae (él, no la app) al mostrar
+# la ficha de un pin: «RenderThread: segfault», todas las veces. Con el otro, no.
+dibujante=swiftshader_indirect; if [ "$api" = 34 ]; then dibujante=swangle_indirect; fi
+nohup "$ANDROID_HOME/emulator/emulator" -avd taller -no-window -gpu $dibujante -no-audio -no-boot-anim -no-snapshot -no-metrics \
   -camera-back virtualscene -memory 4096 > /tmp/simulador.log 2>&1 &
 simulador=$!
 
