@@ -1,6 +1,6 @@
 # En qué está cada cosa
 
-Actualizado el 1/1/2027, con la versión 0.0.1.
+Actualizado el 2/1/2027, con la versión 0.0.1.
 
 El código de las seis fases está escrito. Lo que falta casi siempre es lo mismo: probarlo en el teléfono y en la PC de verdad, y cargar diagramas reales.
 
@@ -51,7 +51,7 @@ El código de las seis fases está escrito. Lo que falta casi siempre es lo mism
 
 | Qué | Estado | Cómo se sabe o qué falta |
 |---|---|---|
-| Sigue el cable tocado y nunca lo une con otro | ◐ | 99 % de 5.064 toques en dibujos inventados, y ninguna unión falsa: `herramientas/lineas/LEEME.md`. Con hojas de un manual de verdad se miraron a ojo unas decenas de cables. **Falta que lo use alguien del oficio** |
+| Sigue el cable tocado sin unirlo con otro | ◐ | En dibujos inventados, 97 % de 9.188 toques y ninguna unión falsa. Con puntos de unión enormes se detiene antes más seguido: `herramientas/lineas/LEEME.md`. En hojas de un manual de verdad se miró a ojo lo que cambiaba con cada arreglo: **quedan unos pocos cables unidos de más, así que manda la imagen**. Falta que lo use alguien del oficio |
 | Una pieza de la hoja dice sus cables, y cada cable a dónde va | ◐ | `pruebas/manual.test.ts`, `pruebas/pines.test.ts` y `e2e/laminas.spec.ts`, con un manual inventado. Si un número no se leyó, lo dice |
 | Encontrar una lámina entre muchas | ✔ | `e2e/laminas.spec.ts`: por sistema, con sus palabras, y de una a la siguiente |
 | Un carro con pocas láminas, sin el esquema de la inyección o solo con los pines | ✔ | `e2e/manual-corto.spec.ts`: los nombres largos se leen enteros, y el pin dice por qué no se ve su cable |
