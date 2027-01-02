@@ -41,6 +41,12 @@ export function terminar(nota = '') {
   process.exit(mal ? 1 : 0);
 }
 
+/** Se cortó a la mitad: cuenta como falla aunque todo lo anterior haya salido bien. */
+export function cortar(porque) {
+  filas.push([false, 'Llegó hasta el final', porque]); console.log(`✘ ${porque}`);
+  terminar('Se cortó aquí: lo que falta no se probó.');
+}
+
 /** Abre un .vwnotas y devuelve sus notas, ya revisadas con el validador de la PC. */
 export function abrirNotas(archivo) {
   const carpeta = mkdtempSync(join(tmpdir(), 'notas-'));

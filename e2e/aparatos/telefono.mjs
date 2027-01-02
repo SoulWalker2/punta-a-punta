@@ -11,15 +11,25 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { _android } from '@playwright/test';
 import { X, pdfDePrueba } from '../pdf-de-prueba.ts';
-import { CAPTURAS, abrirNotas, esperar, exigir, hasta, paso, pestana, seguirEnUnPdf, terminar, unCarroConManual, versionQueDice } from './comun.mjs';
+import { CAPTURAS, abrirNotas, cortar, esperar, exigir, hasta, paso, pestana, seguirEnUnPdf, terminar, unCarroConManual, versionQueDice } from './comun.mjs';
 
 const [apk, apkNuevo] = process.argv.slice(2);
 if (!apk) { console.error('Uso: node e2e/aparatos/telefono.mjs <app.apk> [<versión siguiente>.apk]'); process.exit(2); }
 const APP = 'app.codigomotor.taller.prueba', ACTIVIDAD = `${APP}/app.codigomotor.taller.MainActivity`;
 const LENTO = Number(process.env.LENTO ?? 1); // sin aceleración, el simulador va muchas veces más despacio
 
+/** Si el simulador se muere, `adb` no avisa: se queda esperando para siempre. Con un límite, la prueba termina y dice cómo quedó el simulador. */
+function sinSimulador(porque) {
+  try { console.log(`Lo último que dijo el simulador:\n${readFileSync('/tmp/simulador.log', 'utf8').split('\n').slice(-25).join('\n')}`); } catch { /* lo encendió otro */ }
+  // Si lo cerró la máquina, por falta de memoria o por una falla, queda escrito en su registro.
+  const nucleo = String(spawnSync('sudo', ['-n', 'dmesg'], { maxBuffer: 1 << 26, timeout: 10_000 }).stdout ?? '').split('\n').filter((l) => /oom|killed process|segfault|traps:/i.test(l)).slice(-8);
+  if (nucleo.length) console.log(`Lo que dijo la máquina:\n${nucleo.join('\n')}`);
+  cortar(porque);
+}
+setTimeout(() => sinSimulador(`Pasaron ${20 * LENTO} minutos y no terminó`), 20 * 60_000 * LENTO).unref();
 function adb(...args) {
-  const r = spawnSync('adb', args, { maxBuffer: 1 << 28 });
+  const r = spawnSync('adb', args, { maxBuffer: 1 << 28, timeout: 180_000 * LENTO });
+  if (r.error?.code === 'ETIMEDOUT') sinSimulador(`El simulador dejó de contestar: «adb ${args.slice(0, 4).join(' ')}» esperó ${180 * LENTO} s`);
   if (r.error) throw r.error;
   if (r.status !== 0) throw new Error(`adb ${args.join(' ')}: ${r.stderr}${r.stdout}`.trim());
   return r.stdout;
