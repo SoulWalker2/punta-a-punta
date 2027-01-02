@@ -59,7 +59,7 @@ const CUADRO = 32;
  * `franja` da los píxeles (rojo, verde, azul, opaco) de unas filas. Se lee de a franjas, con una pausa entre una y otra,
  * para no trabar la pantalla ni llenar la memoria con una lámina grande.
  */
-export async function leerTrazos(franja: (y: number, alto: number) => Uint8ClampedArray, ancho: number, alto: number, pausa: () => Promise<void> = async () => {}, rotulos: Rotulo[] = []): Promise<Trazos> {
+export async function leerTrazos(franja: (y: number, alto: number) => Uint8ClampedArray, ancho: number, alto: number, pausa: () => Promise<void> = async () => {}, leidos: Rotulo[] = []): Promise<Trazos> {
   const tinta = new Uint8Array(ancho * alto), columnas = Math.ceil(ancho / CUADRO), cols = Math.ceil(ancho / 2);
   const cuenta = new Uint32Array(columnas * 256), limite = new Float32Array(columnas), papel = new Uint8Array(columnas * Math.ceil(alto / CUADRO));
   // La misma hoja a la mitad de tamaño, con lo más claro de cada cuadrito: sirve para encontrar las piezas pintadas.
@@ -84,6 +84,8 @@ export async function leerTrazos(franja: (y: number, alto: number) => Uint8Clamp
     if ((y0 / CUADRO) % 4 === 3) await pausa();
   }
   const lado = Math.min(Math.max(ancho, alto), ancho * 1.6), minimo = Math.max(10, Math.round(lado / 250)), hueco = lado > 1500 ? 2 : 1, maximo = Math.max(7, lado / 220);
+  const letra = letraDe(lado), hay = tintaEn(tinta, ancho, alto);
+  const rotulos = leidos.filter((k) => !esPunto(k, hay, letra));
   const marcas = marcar(tinta, ancho, alto, Math.floor(maximo), rotulos), cruce = Math.round(maximo * 2.4);
   await pausa();
   const rectas = [...juntar(await corridas(tinta, marcas, ancho, alto, true, minimo, hueco, cruce, pausa), true, maximo), ...juntar(await corridas(tinta, marcas, ancho, alto, false, minimo, hueco, cruce, pausa), false, maximo)];
@@ -94,7 +96,8 @@ export async function leerTrazos(franja: (y: number, alto: number) => Uint8Clamp
     const largas = rectas.filter((r) => r.h === h && largo(r) > lado / 12).sort((p, q) => p.m - q.m), m = largas[largas.length >> 1]?.m ?? 0;
     for (const r of rectas) if (r.h === h && largo(r) < lado / 30) { r.c += (r.m - m) * largo(r) / 2; r.m = m; }
   }
-  const letra = letraDe(lado), hay = tintaEn(tinta, ancho, alto), candidatas = buscarLlenas(claro, cols, papelCerca(papel, columnas), elDe(0.9), ancho, letra, rotulos);
+  // Las piezas pintadas se buscan antes de unir las líneas dobles, que quedan más gruesas: el grueso que se usa es el de un cable solo.
+  const candidatas = buscarLlenas(claro, cols, papelCerca(papel, columnas), elDe(0.9), ancho, letra, rotulos);
   const { puntos, piezas, rectas: juntas } = puntosGrandes(candidatas, unirCortadas(unirDobles(rectas, Math.max(3, grueso) + 0.5)), hay, franja, ancho, alto, letra, rotulos), pasa = (r: Recta, k: Caja) => { const c = cruza(r, k, 0); return c !== null && r.a < c[0] - letra / 2 && r.b > c[1] + letra / 2; };
   const masas = juntas.flatMap((r) => (['a', 'b'] as const).flatMap((q) => { const m = masaDe(hay, letra, puntos, r, q); return m === null ? [] : [{ r, m, q }]; }));
   const llenas = piezas.filter((k) =>
@@ -106,10 +109,33 @@ export async function leerTrazos(franja: (y: number, alto: number) => Uint8Clamp
     && (k.macizo && Math.max(k.ancho, k.alto) > letra * 1.6 || !juntas.some((r) => pasa(r, k)))
     // Ni un fondo clarito con el dibujo encima: adentro de una pieza no hay cables.
     && (k.oscura || juntas.filter((r) => largo(r) > lado / 16 && adentro(r, k, lado / 60)).length < 4)).map(({ x, y, ancho, alto }) => ({ x, y, ancho, alto }));
+  for (const k of rotulos) if (!k.corta && !llenas.some((l) => lejosDe(l, k.x + k.ancho / 2, k.y + k.alto / 2) === 0)) { const c = recuadroDe(k, hay, letra); if (c) llenas.push(c); }
   // Lo que quedó adentro de una pieza pintada, o de un texto que ya se conoce, no es una línea.
   const quedan = juntas.filter((r) => !llenas.some((k) => adentro(r, k, -3)) && !(largo(r) < letra * 2 && rotulos.some((k) => adentro(r, k, -2)))), huecas = buscarCajas(quedan, minimo, grueso, ancho, alto, lado).filter((c) => !llenas.some((k) => seTapan(c, k) > 0.6 * c.ancho * c.alto)), cajas = [...huecas, ...llenas];
   const bordes = new Map(quedan.flatMap((r): [Recta, Caja][] => { const k = huecas.find((c) => esBorde(r, c, grueso, 0.5)) ?? llenas.find((c) => esBorde(r, c, grueso + 1, 0)); return k ? [[r, k]] : []; }));
-  return { ancho, alto, tinta, rectas: quedan, cajas, pintadas: llenas, puntos, bordes, grueso, minimo, lado, rotulos };
+  return { ancho, alto, tinta, rectas: quedan.flatMap((r) => (bordes.has(r) ? r : sinFranja(r, hay, Math.max(r.g, grueso) + 2.5, maximo + 2, letra) ?? [])), cajas, pintadas: llenas, puntos, bordes, grueso, minimo, lado, rotulos };
+}
+
+/**
+ * Entre los números de una ficha, uno debajo del otro, o a lo largo de una columna de círculos, queda una franja derecha que de lejos parece una
+ * línea, y une todos los cables que llegan. Pero un cable tiene su grueso casi todo el largo. La franja se ensancha a cada paso, también en el medio,
+ * y no llega fina a ninguna de las dos puntas. Si tiene un tramo fino que alcance para ser un cable, queda solo ese.
+ */
+function sinFranja(r: Recta, hay: (x: number, y: number) => boolean, fino: number, gordo: number, letra: number): Recta | null {
+  if (largo(r) < letra * 2.5) return r;
+  const mide = (u: number): number => { const v = centro(r, u); let n = 0; for (const s of [-1, 1]) for (let d = s > 0 ? 0 : 1; d <= gordo; d++) { if (!hay(...(r.h ? [u, v + s * d] : [v + s * d, u]) as Coord)) break; n++; } return n; };
+  // En la punta misma puede haber una esquina, y ahí mide lo que el otro cable.
+  for (const [q, s] of [[r.a, 1], [r.b, -1]] as const) for (let d = 1, van = 0; d < fino + 5; d++) if ((van = mide(q + s * d) <= fino ? van + 1 : 0) > 3) return r;
+  const desde = Math.ceil(r.a) + 1, medidas: number[] = [];
+  for (let u = desde; u < r.b - 1; u++) medidas.push(mide(u));
+  let van = 0, mejor = 0, hasta = 0;
+  medidas.forEach((m, i) => { van = m <= fino ? van + 1 : 0; if (van > mejor) { mejor = van; hasta = desde + i; } });
+  // Un cable que entra un poco en la pieza a la que llega es ancho en esa punta, pero solo en esa: no cuenta.
+  const margen = Math.ceil(letra * 0.6), ancha = (i: number): boolean => medidas[i]! > gordo;
+  let i0 = margen, i1 = medidas.length - margen;
+  if (ancha(i0) && !ancha(i1 - 1)) while (ancha(i0)) i0++; else if (!ancha(i0)) while (ancha(i1 - 1)) i1--;
+  if (medidas.filter((m) => m <= fino).length >= medidas.length * 0.31 || medidas.slice(i0, i1).filter((m) => m > gordo).length < medidas.length * 0.1) return r;
+  return mejor > letra * 1.5 ? { ...r, a: hasta - mejor, b: hasta + 1, c: centro(r, hasta - mejor) } : null;
 }
 
 /**
@@ -331,12 +357,18 @@ function buscarLlenas(claro: Uint8Array, cols: number, cerca: ReturnType<typeof 
   const filas = claro.length / cols, oscuro = new Uint8Array(claro.length);
   for (let j = 0, o = 0; j < filas; j++) for (let i = 0, c = (j >> 6) * cerca.ancho; i < cols; i++, o++) if (claro[o]! < cerca.valor[c + (i >> 6)]! * 0.86) oscuro[o] = 1;
   taparLetras(oscuro, cols, Math.ceil(letra), Math.max(2, Math.round(letra * 0.27)));
-  // Un renglón apretado no deja ver la pieza entre letra y letra. Si el texto ya se conoce y tiene pieza alrededor, se tapa entero.
-  for (const k of rotulos) {
-    const x0 = Math.max(0, (k.x >> 1) - 2), x1 = Math.min(cols - 1, ((k.x + k.ancho) >> 1) + 2), y0 = Math.max(0, (k.y >> 1) - 2), y1 = Math.min(filas - 1, ((k.y + k.alto) >> 1) + 2);
+  // Un renglón apretado no deja ver la pieza entre letra y letra. Si el texto ya se conoce y tiene pieza alrededor, se tapa entero. En un fusible
+  // chico el borde está pegado a las letras: si a dos cuadritos ya no hay pieza, se mira a uno.
+  const tapados = new Set<Rotulo>();
+  for (const m of [2, 1]) for (const k of rotulos) {
+    if (tapados.has(k)) continue;
+    const x0 = Math.max(0, (k.x >> 1) - m), x1 = Math.min(cols - 1, ((k.x + k.ancho) >> 1) + m), y0 = Math.max(0, (k.y >> 1) - m), y1 = Math.min(filas - 1, ((k.y + k.alto) >> 1) + m);
     const lado = (desde: number, paso: number, n: number) => { let si = 0; for (let i = 0, o = desde; i < n; i++, o += paso) si += oscuro[o] ? 1 : 0; return si / n; };
     const lados = [lado(y0 * cols + x0, 1, x1 - x0 + 1), lado(y1 * cols + x0, 1, x1 - x0 + 1), lado(y0 * cols + x0, cols, y1 - y0 + 1), lado(y0 * cols + x1, cols, y1 - y0 + 1)].sort((a, b) => a - b);
-    if (lados[1]! > 0.7 && lados[0]! > 0.2) for (let j = y0; j <= y1; j++) for (let o = j * cols + x0; o <= j * cols + x1; o++) if (!oscuro[o]) oscuro[o] = 2;
+    if (!(lados[1]! > 0.7 && lados[0]! > 0.2)) continue;
+    tapados.add(k);
+    const q = m === 1 ? 1 : 0;
+    for (let j = y0 + q; j <= y1 - q; j++) for (let o = j * cols + x0 + q; o <= j * cols + x1 - q; o++) if (!oscuro[o]) oscuro[o] = 2;
   }
   const p = Math.max(2, Math.floor((grueso + 1) / 4) + 1), w = Math.floor(cols / p), h = Math.floor(filas / p), entero = new Uint8Array(w * h).fill(1), firme = new Uint8Array(w * h), pintado = new Uint16Array(w * h), tono = new Float32Array(w * h);
   for (let j = 0; j < h * p; j++) for (let i = 0, o = j * cols, c = Math.floor(j / p) * w; i < w * p; i++, o++) { const q = c + Math.floor(i / p); if (!oscuro[o]) entero[q] = 0; else if (oscuro[o] === 1) { pintado[q]!++; tono[q]! += claro[o]! / cerca.valor[(j >> 6) * cerca.ancho + (i >> 6)]!; } }
@@ -401,11 +433,62 @@ function buscarLlenas(claro: Uint8Array, cols: number, cerca: ReturnType<typeof 
     const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), k = { x, y, ancho: Math.max(a.x + a.ancho, b.x + b.ancho) - x, alto: Math.max(a.y + a.alto, b.y + b.alto) - y };
     partes[i] = { ...k, color: Math.min(a.color, b.color), tono: Math.max(a.tono, b.tono), borde: Math.min(a.borde, b.borde), lleno: (a.lleno * a.ancho * a.alto + b.lleno * b.ancho * b.alto) / (k.ancho * k.alto) }; partes.splice(j, 1); j = i;
   }
-  // Un redondel llena tres cuartos de su cuadro y una flecha la mitad. Lo más chico es un punto de unión, salvo que sea largo, como un fusible.
+  // Un redondel llena tres cuartos de su cuadro y una flecha la mitad. Lo más chico es un punto de unión, salvo que sea largo, como un fusible:
+  // ese puede ser apenas más alto que una letra. En una hoja con dos columnas la letra mide la mitad de lo que dice el ancho: mandan los textos.
   // Lo que va de lado a lado es el encabezado de la hoja.
-  const chica = (k: (typeof partes)[number]) => letra * (Math.max(k.ancho, k.alto) > Math.min(k.ancho, k.alto) * 1.8 && k.borde > 0.85 ? 0.7 : 0.9);
-  return partes.filter((k) => k.lleno > 0.68 && Math.min(k.ancho, k.alto) > chica(k) && k.ancho < ancho * 0.9).map(({ x, y, ancho, alto, color, tono }) => ({ x, y, ancho, alto, macizo: color > 0.85, oscura: tono < 0.7 }));
+  const altos = rotulos.filter((k) => k.corta && k.ancho > k.alto).map((k) => k.alto).sort((a, b) => a - b), escrita = altos.length > 3 ? altos[altos.length >> 1]! * 1.3 : letra;
+  // Lo que lleva su nombre adentro, como un fusible, es una pieza aunque el borde haya quedado un poco cortado o las letras ocupen casi todo.
+  const conNombre = (k: (typeof partes)[number]) => k.borde > 0.7 && [...tapados].some((t) => t.x > k.x - 4 && t.y > k.y - 4 && t.x + t.ancho < k.x + k.ancho + 4 && t.y + t.alto < k.y + k.alto + 4 && t.ancho * t.alto > k.ancho * k.alto * 0.2);
+  const chica = (k: (typeof partes)[number]) => (Math.max(k.ancho, k.alto) > Math.min(k.ancho, k.alto) * 1.8 && (k.borde > 0.85 || conNombre(k)) ? Math.min(letra, Math.max(12, escrita)) * 0.7 : letra * 0.9);
+  return partes.filter((k) => k.lleno > 0.68 && Math.min(k.ancho, k.alto) > chica(k) && k.ancho < ancho * 0.9).map((k) => ({ x: k.x, y: k.y, ancho: k.ancho, alto: k.alto, macizo: k.color > 0.85 || conNombre(k), oscura: k.tono < 0.7 }));
 }
+
+/**
+ * El recuadro pintado de un texto que ya se conoce: un fusible con el borde tan pegado a las letras que a la mitad de tamaño no se ve. Tiene pintado
+ * el fondo y los cuatro costados, y enseguida hay papel. A una palabra en letra gruesa le faltan los costados, y una ficha o un título siguen de largo.
+ */
+function recuadroDe(k: Caja, hay: (x: number, y: number) => boolean, letra: number): Caja | null {
+  const h = k.ancho > k.alto, pinta = (u: number, v: number): boolean => hay(...(h ? [u + 0.5, v + 0.5] : [v + 0.5, u + 0.5]) as Coord);
+  const [u0, u1, v0, v1] = (h ? [k.x, k.x + k.ancho, k.y, k.y + k.alto] : [k.y, k.y + k.alto, k.x, k.x + k.ancho]).map(Math.round) as [number, number, number, number];
+  const fila = (v: number): number => { let n = 0; for (let u = u0; u < u1; u++) if (pinta(u, v)) n++; return n / (u1 - u0); };
+  let pintado = 0;
+  for (let v = v0; v < v1; v++) pintado += fila(v);
+  if (!(pintado / (v1 - v0) > 0.55)) return null;
+  // Arriba y abajo: lo último pintado de punta a punta antes del papel. El texto medido puede pasarse un poco del recuadro.
+  const borde = (desde: number, s: 1 | -1): number | null => {
+    let ultimo: number | null = null;
+    for (let d = -3; d <= letra * 1.5; d++) { const p = fila(desde + s * d); if (p > 0.85) ultimo = desde + s * d; else if (p < 0.4 && d > 0) return ultimo; }
+    return null;
+  };
+  const arriba = borde(v0, -1), abajo = borde(v1 - 1, 1);
+  if (arriba === null || abajo === null) return null;
+  // A los costados, hasta donde siguen esos dos bordes: el texto leído puede ser solo la mitad, y el cable que sale del medio no los toca.
+  const costado = (desde: number, s: 1 | -1): number | null => {
+    let ultimo: number | null = null;
+    for (let d = -3; d <= letra * 3; d++) { const u = desde + s * d; if ((pinta(u, arriba) || pinta(u, arriba + 1)) && (pinta(u, abajo) || pinta(u, abajo - 1))) ultimo = u; else if (d > 0 && ultimo !== null && (u - ultimo) * s > 1) return ultimo; }
+    return null;
+  };
+  const izq = costado(u0, -1), der = costado(u1 - 1, 1);
+  if (izq === null || der === null) return null;
+  const c = h ? { x: izq, y: arriba, ancho: der - izq + 1, alto: abajo - arriba + 1 } : { x: arriba, y: izq, ancho: abajo - arriba + 1, alto: der - izq + 1 };
+  return esPunto(c, hay, letra) ? null : c;
+}
+
+/**
+ * Un círculo lleno, parejo para todos lados y con papel alrededor. Se mira en diagonal: por ahí no sale ninguna línea. Dos líneas que se cruzan
+ * sin punto, por borrosas que estén, dejan una estrella: justo en diagonal es donde menos tinta tienen.
+ */
+function redondel(hay: (x: number, y: number) => boolean, [x, y]: Coord, desde: number, hasta: number, letra: number): boolean {
+  const borde = (grados: number): number => { const a = Math.cos(grados * Math.PI / 180), b = Math.sin(grados * Math.PI / 180); let d = 0; while (d < letra && hay(x + a * d, y + b * d)) d += 0.25; return d; };
+  const medio = (l: number[]): number => l.reduce((s, r) => s + r, 0) / l.length;
+  for (let veces = 0; veces < 2; veces++) { const p = (borde(45) - borde(225)) / 2, q = (borde(135) - borde(315)) / 2; x += (p - q) / Math.SQRT2; y += (p + q) / Math.SQRT2; }
+  const lados = [0, 90, 180, 270].flatMap((c) => [35, 45, 55].map((a) => c + a)), radios = lados.map(borde), R = medio(radios);
+  if (R < desde || R > hasta || radios.some((r) => Math.abs(r - R) > Math.max(0.8, R * 0.12)) || Math.abs(medio(radios.filter((_, i) => i % 3 === 1)) / R - 1) > 0.06) return false;
+  return lados.every((l, i) => [1, 1.75].every((d) => !hay(x + Math.cos(l * Math.PI / 180) * (radios[i]! + d), y + Math.sin(l * Math.PI / 180) * (radios[i]! + d))));
+}
+
+/** Un punto de unión se puede leer como si fuera una letra. Ahí no hay ningún texto, ni una pieza. */
+const esPunto = (k: Caja, hay: (x: number, y: number) => boolean, letra: number): boolean => Math.max(k.ancho, k.alto) < letra * 1.3 && redondel(hay, [k.x + k.ancho / 2, k.y + k.alto / 2], 3.5, letra * 0.7, letra);
 
 /** Tapa lo claro que tiene pieza a los cuatro lados, cerca, y es fino: las letras y los dibujitos blancos de adentro de una pieza. */
 function taparLetras(oscuro: Uint8Array, cols: number, corto: number, fino: number): void {
@@ -492,7 +575,8 @@ export function seguirLinea(t: Trazos, marcadas: ZonaPx[], x: number, y: number,
    * Un punto de unión es un redondel lleno: tapa las cuatro esquinas del cruce. Sin punto quedan blancas, apenas redondeadas si la hoja
    * está escaneada. Se mide cuánta tinta hay en diagonal desde el centro, más allá del grueso de las líneas. El límite sale de medir
    * 6.000 cruces en diagramas de prueba, con líneas de 2 a 11 píxeles: sin punto nunca pasó de 1,3 píxeles, y con punto nunca bajó de 1,6.
-   * Alrededor del punto solo puede haber líneas: si hay más tinta, es una letra que cayó encima.
+   * Alrededor del punto solo puede haber líneas: si hay más tinta, es una letra que cayó encima. Salvo que sea un redondel y termine en papel: ahí
+   * lo que hay cerca es el texto del cable o un fusible, que en una hoja apretada quedan a tres o cuatro píxeles.
    */
   const conPunto = (p: Coord, uno: Recta, otro: Recta, alLado?: Caja): boolean => {
     if (puntos.some((k) => Math.hypot(k.x - p[0], k.y - p[1]) < k.r / 2)) return true;
@@ -508,15 +592,39 @@ export function seguirLinea(t: Trazos, marcadas: ZonaPx[], x: number, y: number,
       }
       if (mayor < tope && menor >= alcanza / 2 && suma / 4 > mejor) { mejor = suma / 4; radio = mayor * Math.SQRT2; medio = [p[0] + ox, p[1] + oy]; }
     }
-    if (mejor < alcanza) return false;
+    // Si las líneas son gruesas y la hoja está borrosa, la estrella que deja un cruce sin punto es casi un círculo, pero chico.
+    const esRedondel = (): boolean => redondel(hay, medio, Math.max(g / 2 + 2.1, g * 1.1 + 0.3), g * 2.5 + 1, letra);
+    if (mejor < alcanza) return esRedondel() && suyo(p, medio, uno, otro);
     const R = radio + g / 2 + 2;
     let afuera = 0;
     for (let i = 0; i < 48; i++) {
       const x = Math.cos(i / 24 * Math.PI) * R, y = Math.sin(i / 24 * Math.PI) * R;
       if (Math.min(Math.abs(x), Math.abs(y)) > g / 2 + 2 && hay(medio[0] + x, medio[1] + y) && !(alLado && lejosDe(alLado, medio[0] + x, medio[1] + y) < 2)) afuera++;
     }
-    return afuera <= 3;
+    return (afuera <= 3 || esRedondel()) && suyo(p, medio, uno, otro);
   };
+  /**
+   * Si el punto es de este cruce. Un cable que pasa pegado al punto de otros dos lo toca, pero no le llega al centro. El centro es el del círculo más
+   * grande que entra: en un punto de verdad, el cruce está cerca. Si está algo corrido y otra línea le pasa más por el medio, el punto es de esa.
+   */
+  function suyo(p: Coord, medio: Coord, uno: Recta, otro: Recta): boolean {
+    const g = Math.max(uno.g, otro.g), tope = g * 3 + 4;
+    const borde = (a: number, b: number, n: number): number => { const c = Math.cos(n * Math.PI / 8), s = Math.sin(n * Math.PI / 8); let d = 0; while (d < tope && hay(a + c * d, b + s * d)) d += 0.5; return d; };
+    const parejo = (q: Coord): boolean => { const esquinas = [2, 6, 10, 14].map((n) => borde(...q, n)); return Math.max(...esquinas) - Math.min(...esquinas) <= 1.5; };
+    if (parejo(p) && parejo(medio)) return true;
+    let R = 0, lejos = 0, x = p[0], y = p[1];
+    for (let i = -tope; i <= tope; i++) for (let j = -tope; j <= tope; j++) {
+      const d = Math.hypot(i, j);
+      let menor = tope;
+      for (let n = 0; n < 16 && menor >= R; n++) menor = Math.min(menor, borde(p[0] + i, p[1] + j, n));
+      if (d <= menor + g / 2 + 1 && (menor > R || (menor === R && d < lejos))) { R = menor; lejos = d; x = p[0] + i; y = p[1] + j; }
+    }
+    if (lejos <= Math.max(1, R * 0.4)) return true;
+    if (lejos > R * 0.6) return false;
+    const corrida = (r: Recta): number => { const [u, v] = r.h ? [x, y] : [y, x]; return u < r.a - alcance(r.g) || u > r.b + alcance(r.g) ? Infinity : Math.abs(centro(r, u) - v); };
+    const r = corrida(uno) > corrida(otro) ? uno : otro;
+    return !rectas.some((o) => o.h === r.h && corrida(o) + 1 < corrida(r));
+  }
   /** Una recta que termina en un punto de unión se pasa del cruce lo que mide el punto. Hasta ahí sigue siendo su punta. */
   const alcance = (g: number): number => Math.max(g, grueso) * 2 + 3;
   /** Cómo se encuentran dos rectas perpendiculares: en qué parte de cada una. */
@@ -548,9 +656,15 @@ export function seguirLinea(t: Trazos, marcadas: ZonaPx[], x: number, y: number,
     // Si hay un texto, es el número de un pin: esto es el borde de una pieza.
     const suelta = (o: Recta, q: number) => !perpendiculares(o).some((e) => { const d = Math.abs(e.u - q); return e.o !== lomo && (d <= e.o.g / 2 + 2 || (d <= alcance(e.o.g) && conPunto(e.p, o, e.o))); });
     if (rectas.some((o) => o !== pata && o.h === pata.h && medio(o) && Math.abs((s > 0 ? o.a : o.b) - u) < letra * 1.5 && suelta(o, s > 0 ? o.a : o.b))) return false;
-    let fin = lomo.g / 2 + 1;
-    while (fin < letra * 0.7 && lugar(fin, 0)) fin++;
-    for (let d = fin; d < fin + letra * 0.6; d++) if (lugar(d, 0)) { if (lugar(d + 1, pata.g / 2 + 3) && lugar(d + 1, -pata.g / 2 - 3)) break; return false; }
+    // También se mira un poco a los costados: el medio puede caer justo entre dos letras de un texto que no se leyó. Lo que está pegado a la
+    // otra línea es el borde de un punto de unión.
+    for (const w of [0, letra * 0.25, -letra * 0.25]) {
+      let fin = lomo.g / 2 + 1;
+      while (fin < letra * 0.7 && lugar(fin, w)) fin++;
+      // Tanta tinta seguida es un punto grande que está más allá, o una pieza: la línea llega hasta eso, y a la otra solo la cruza.
+      if (!w && fin >= letra * 0.7) return false;
+      for (let d = fin + (w ? 1 : 0); d < fin + letra * 0.6; d++) if (lugar(d, w)) { if ([0, pata.g / 2 + 3, -pata.g / 2 - 3].every((v) => lugar(d + 1, v))) break; return false; }
+    }
     if (rotulos.some((k) => { const [u0, u1, v0, v1] = pata.h ? [k.x, k.x + k.ancho, k.y, k.y + k.alto] : [k.y, k.y + k.alto, k.x, k.x + k.ancho]; return v > v0 && v < v1 && (s > 0 ? u0 - u : u - u1) > -letra / 2 && (s > 0 ? u0 - u : u - u1) < letra * 1.2; })) return false;
     const destino = (o: Recta, q: 'a' | 'b') => Boolean(piezaAdelante(o, q) ?? textoAdelante(o, q, rotulos.filter((k) => k.corta))) || masaEn(o, q) !== null;
     // De una esquina, y no de un cable que sigue un poco más, hasta la pieza de al lado: así termina el anillo de un cable blindado.
@@ -642,8 +756,9 @@ export function seguirLinea(t: Trazos, marcadas: ZonaPx[], x: number, y: number,
 
     const otras = perpendiculares(r).filter((e) => e.u >= (mA === desde ? mA + letra / 3 : desde - grueso * 2) && e.u <= (mB === hasta ? mB - letra / 3 : hasta + grueso * 2) && !enZona(e.p));
     for (const e of otras) {
-      // De una unión en la punta se ocupa `punta`, salvo que la línea ya haya llegado a una pieza y el punto haya quedado en su recuadro.
-      const tapada = e.u < desde ? finA : e.u > hasta ? finB : null;
+      // De una unión en la punta se ocupa `punta`, salvo que la línea ya haya llegado a una pieza y el punto haya quedado en su recuadro, o que se haya
+      // entrado por esa punta saltando un texto: a la punta por la que se entra no se la vuelve a mirar.
+      const tapada = e.u < desde ? finA : e.u > hasta ? finB : pasadas.get(r)?.includes(e.u - r.a < r.b - e.u ? r.a : r.b);
       if (vistas.has(e.o) || (e.enR === 'punta' && !(tapada && conPunto(e.p, r, e.o))) || bordes.has(e.o)) continue;
       if (unidas(r, e)) { if (esBarra(e.o)) llega(e.p, 'larga'); else cola.push({ r: e.o, u: e.w, unida: true }); }
       else if (e.enO === 'punta' && largo(e.o) > minimo * 2) salida.dudas.push(e.p);
@@ -693,7 +808,8 @@ export function seguirLinea(t: Trazos, marcadas: ZonaPx[], x: number, y: number,
       return;
     }
     if (contra) {
-      const k = bordes.get(contra.o);
+      // La patita de una ficha también es una línea, pero atrás, pegada, está la pieza.
+      const k = bordes.get(contra.o) ?? (largo(contra.o) < letra * 2.5 ? piezaAdelante(r, cual, r[cual], letra * 1.5, true)?.k : undefined);
       if (k) llega(p, 'caja', k); else if (!enT(r, cual, contra.o)) llega(p, 'linea'); else if (esBarra(contra.o)) llega(contra.p, 'larga'); else cola.push({ r: contra.o, u: contra.w });
       return;
     }
