@@ -16,5 +16,10 @@ node -e '
   if (!v.apk) console.log("\nEsta versión no trae APK: falta crear la clave de firma.");
 ' > notas-version.md
 
-gh release create "$etiqueta" --target "${GITHUB_SHA:?}" --title "$VERSION" --notes-file notas-version.md $(find "$archivos" -name '*.apk' -o -name '*.exe')
-echo "✔ Publicada $etiqueta"
+# Si falla la página, que va después, se vuelve a correr solo lo que falló: la descarga ya está y se sigue desde ahí.
+if [ "$(gh release view "$etiqueta" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then
+  echo "✔ La descarga $etiqueta ya estaba"
+else
+  gh release create "$etiqueta" --target "${GITHUB_SHA:?}" --title "$VERSION" --notes-file notas-version.md $(find "$archivos" -name '*.apk' -o -name '*.exe')
+  echo "✔ Publicada $etiqueta"
+fi

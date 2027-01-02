@@ -43,6 +43,8 @@ Para publicar: sube el número en `package.json`, cuenta en `novedades.json` qu�
 
 **Antes de la primera**, el repositorio tiene que llamarse como la app, `codigo-motor`, y hay que activar la página en GitHub: *Settings, Pages, Source: GitHub Actions*. Si falta una de las dos cosas, la compilación lo dice y no publica nada. El nombre va primero porque de él sale la dirección donde la app busca versiones nuevas, y [GitHub no redirige esa dirección](https://docs.github.com/en/repositories/creating-and-managing-repositories/renaming-a-repository) si el nombre cambia después.
 
+**Si falla después de crear la descarga**, en GitHub va «Re-run failed jobs», no «Re-run all jobs»: la descarga se deja como está y sigue con la página. Con la otra opción no haría nada, porque esa versión ya existe.
+
 **Mientras no exista `huella-firma.txt` se publica sin APK**, y la descarga lo dice. Desde que existe, sin un APK firmado con esa clave no se publica nada.
 
 **Versión de prueba.** `npm run android` y `npm run windows` arman copias que se instalan al lado de la definitiva, con otro nombre («Código Motor (prueba)»), otro identificador y sus propios datos. Sirven para probar sin fijar nada. El APK de prueba se firma con una clave que se inventa cada máquina: uno hecho en otra PC no se instala encima, hay que desinstalar el anterior.
@@ -82,12 +84,12 @@ Para actualizar se hace lo mismo con el archivo nuevo, **sin desinstalar**: así
 
 Los nombres de los botones cambian un poco según la marca del teléfono.
 
-**Regla nueva de Google.** Desde enero de 2027, y por etapas, Android solo deja instalar apps registradas por un desarrollador verificado, también las que se instalan a mano. Hay dos salidas gratis:
+**Regla nueva de Google.** Durante 2027, y por etapas, Android solo va a dejar instalar apps registradas por un desarrollador verificado, también las que se instalan a mano. En enero empieza por siete tiendas de apps ([calendario](https://developer.android.com/developer-verification/guides/distributor-resources), revisado el 2/1/2027). Hasta que llegue a ese teléfono, se instala con los pasos de arriba. Hay dos salidas gratis:
 
 | Opción | Qué pide | Para quién |
 |---|---|---|
 | **Cuenta de distribución limitada** (recomendada) | Cuenta de Google con verificación en dos pasos y un perfil de pagos con nombre y dirección. Sin documento de identidad. Hasta 50 dispositivos, autorizados con un QR o un enlace | Se hace una vez y sirve para siempre |
-| **Ajuste avanzado en el teléfono** | Activarlo en el teléfono del mecánico y esperar 24 horas, una sola vez | Respaldo si lo otro no funciona |
+| **Ajuste avanzado en el teléfono** | Activarlo en el teléfono del mecánico, en *Ajustes, Sistema, Opciones de desarrollador* (en inglés se llama *Allow apps from unverified developers*), y esperar 24 horas, una sola vez. Después se elige dejarlo para siempre ([guía oficial](https://support.google.com/android/answer/17588095)) | Respaldo si lo otro no funciona |
 
 La cuenta la crea la persona: [guía oficial](https://developer.android.com/developer-verification/guides/limited-distribution). Google la describe para uso personal y de aficionados. Si algún día venden la app, hace falta la cuenta completa, que es paga y pide documento.
 

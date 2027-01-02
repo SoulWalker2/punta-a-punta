@@ -69,7 +69,7 @@ También se leyeron, y no hacían falta, las skills públicas de [Anthropic](htt
 |---|---|
 | ✔ La verificación de desarrolladores empieza a aplicarse en todo el mundo en enero de 2027, por etapas, y llegará a todas las vías de instalación | [Android, recursos para distribuidores](https://developer.android.com/developer-verification/guides/distributor-resources) |
 | ✔ Cuenta de distribución limitada: gratis, hasta 50 dispositivos autorizados, sin documento de identidad | [Android, distribución limitada](https://developer.android.com/developer-verification/guides/limited-distribution) |
-| ✔ Hay un ajuste de una sola vez en el teléfono para instalar apps sin verificar | [Ayuda de Android](https://support.google.com/android/answer/17065026) |
+| ✔ Hay un ajuste de una sola vez en el teléfono para instalar apps sin verificar, con 24 horas de espera | [Ayuda de Android](https://support.google.com/android/answer/17588095) |
 | La espera de ese ajuste es de 24 horas | Prensa especializada |
 | Los Samsung con One UI 6.1.1 o más traen encendido el «Bloqueador automático», que no deja instalar APK a mano. Se apaga, se instala y se vuelve a encender | Ayuda de Samsung y prensa especializada |
 | ✔ El Control inteligente de aplicaciones no permite exceptuar una sola app | [Microsoft](https://support.microsoft.com/en-us/windows/security/threat-malware-protection/smart-app-control-frequently-asked-questions) |
